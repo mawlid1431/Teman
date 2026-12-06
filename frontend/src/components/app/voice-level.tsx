@@ -31,9 +31,11 @@ export function VoiceLevel({ levelRef, className }: { levelRef: RefObject<number
             ? voiceBars.waveBase + voiceBars.waveDepth * shape * Math.sin(time / voiceBars.waveMs + index * 1.3)
             : live * shape * 1.4;
         const clamped = Math.max(MIN_HEIGHT, Math.min(1, target));
-        heights[index] += (clamped - heights[index]) * voiceBars.follow;
+        const previous = heights[index] ?? REST_HEIGHT;
+        const next = previous + (clamped - previous) * voiceBars.follow;
+        heights[index] = next;
         const bar = bars.current[index];
-        if (bar) bar.style.transform = `scaleY(${heights[index].toFixed(3)})`;
+        if (bar) bar.style.transform = `scaleY(${next.toFixed(3)})`;
       });
       frame = window.requestAnimationFrame(draw);
     };

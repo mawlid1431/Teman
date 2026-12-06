@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import type { ReplyLanguage } from "@/lib/api/types";
 import type { Locale } from "@/lib/i18n";
 import { isLikelyEcho } from "./echo";
+import { isTouchDevice } from "./device";
 import { getSpeechRecognition, type SpeechRecognitionLike } from "./speech-types";
 
 export type VoiceStatus = "idle" | "listening" | "speaking";
@@ -24,6 +25,8 @@ const replyRecognitionLang: Record<ReplyLanguage, string> = {
   mixed: "ms-MY",
 };
 const RESTART_DELAY_MS = 250;
+/** A silent, zero-length clip. Playing it inside a tap unlocks audio on phones for later replies. */
+const SILENT_CLIP = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
 function subscribeNoop(): () => void {
   return () => undefined;
@@ -74,7 +77,19 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
   const fetchSpeechRef = useRef(fetchSpeech);
   // The natural voice: the playing clip, and the request for the next one (cancelled on barge-in).
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
   const speechRequestRef = useRef<AbortController | null>(null);
+  // One player for every reply. Phones only allow audio from a tap; unlock() plays a silent clip on
+  // it during the tap, and reusing the same element keeps later replies allowed.
+  const playerRef = useRef<HTMLAudioElement | null>(null);
+  // Phones: the mic can't listen and play TEMAN's voice well at once (volume drops, recognition
+  // restarts). Listening pauses while TEMAN speaks and resumes after (pausedRef).
+  const touchRef = useRef(false);
+  const pausedRef = useRef(false);
+
+  useEffect(() => {
+    touchRef.current = isTouchDevice();
+  }, []);
 
   useEffect(() => {
     onUtteranceRef.current = onUtterance;
@@ -91,10 +106,48 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
     speechRequestRef.current?.abort();
     speechRequestRef.current = null;
     const audio = audioRef.current;
+    audioRef.current = null;
     if (audio) {
+      audio.onended = null;
+      audio.onerror = null;
       audio.pause();
-      URL.revokeObjectURL(audio.src);
-      audioRef.current = null;
+    }
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+    audioUrlRef.current = null;
+  }, []);
+
+  /** Phones: stop listening while TEMAN speaks. */
+  const pauseListening = useCallback(() => {
+    if (!touchRef.current || !activeRef.current || pausedRef.current) return;
+    pausedRef.current = true;
+    recognitionRef.current?.abort();
+  }, []);
+
+  /** Phones: listen again once TEMAN has finished speaking. */
+  const resumeListening = useCallback(() => {
+    if (!pausedRef.current) return;
+    pausedRef.current = false;
+    if (!activeRef.current) return;
+    try {
+      recognitionRef.current?.start();
+    } catch {
+      // Already listening; nothing to do.
+    }
+  }, []);
+
+  /** Call inside a tap (before any await): lets TEMAN's voice play later on phones. */
+  const unlock = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const player = playerRef.current ?? new Audio();
+    playerRef.current = player;
+    if (!audioRef.current) {
+      player.src = SILENT_CLIP;
+      void player.play().catch(() => undefined);
+    }
+    if ("speechSynthesis" in window && !window.speechSynthesis.speaking) {
+      const silent = new SpeechSynthesisUtterance(" ");
+      silent.volume = 0;
+      window.speechSynthesis.speak(silent);
     }
   }, []);
 
@@ -113,7 +166,8 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
     speakingTextRef.current = "";
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     setStatus(activeRef.current ? "listening" : "idle");
-  }, [clearWatchdog, stopAudio]);
+    resumeListening();
+  }, [clearWatchdog, resumeListening, stopAudio]);
 
   // Fallback: the browser's built-in voice.
   const speakWithBrowser = useCallback(
@@ -135,12 +189,14 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
         utteranceRef.current = null;
         speakingTextRef.current = "";
         setStatus(activeRef.current ? "listening" : "idle");
+        resumeListening();
       };
       utterance.onend = finish;
       utterance.onerror = finish;
       utteranceRef.current = utterance;
       speakingTextRef.current = text;
       setStatus("speaking");
+      pauseListening();
       window.speechSynthesis.speak(utterance);
       clearWatchdog();
       let quietChecks = 0;
@@ -150,7 +206,7 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
         if (quietChecks >= SPEECH_QUIET_CHECKS) finish();
       }, SPEECH_POLL_MS);
     },
-    [clearWatchdog, locale],
+    [clearWatchdog, locale, pauseListening, resumeListening],
   );
 
   // TEMAN's natural voice when available; the browser voice if it isn't, or if it fails.
@@ -169,34 +225,51 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
       }
       speakingTextRef.current = plain;
       setStatus("speaking");
+      pauseListening();
       const request = new AbortController();
       speechRequestRef.current = request;
-      const finish = (audio: HTMLAudioElement) => {
-        if (audioRef.current !== audio) return;
-        URL.revokeObjectURL(audio.src);
+      const release = (audio: HTMLAudioElement): boolean => {
+        if (audioRef.current !== audio) return false;
+        audio.onended = null;
+        audio.onerror = null;
         audioRef.current = null;
+        if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+        audioUrlRef.current = null;
+        return true;
+      };
+      const finish = (audio: HTMLAudioElement) => {
+        if (!release(audio)) return;
         speakingTextRef.current = "";
         setStatus(activeRef.current ? "listening" : "idle");
+        resumeListening();
       };
       fetcher(text, request.signal)
         .then((blob) => {
           if (request.signal.aborted) return;
           speechRequestRef.current = null;
-          const audio = new Audio(URL.createObjectURL(blob));
+          const audio = playerRef.current ?? new Audio();
+          playerRef.current = audio;
+          const url = URL.createObjectURL(blob);
+          audioUrlRef.current = url;
+          audio.src = url;
           audioRef.current = audio;
           audio.onended = () => finish(audio);
           audio.onerror = () => finish(audio);
-          return audio.play().catch(() => finish(audio));
+          // Blocked (a phone without an unlocking tap): say it with the browser voice, not silence.
+          return audio.play().catch(() => {
+            if (release(audio)) speakWithBrowser(plain, language);
+          });
         })
         .catch(() => {
           if (!request.signal.aborted) speakWithBrowser(plain, language);
         });
     },
-    [clearWatchdog, speakWithBrowser, stopAudio],
+    [clearWatchdog, pauseListening, resumeListening, speakWithBrowser, stopAudio],
   );
 
   const stop = useCallback(() => {
     activeRef.current = false;
+    pausedRef.current = false;
     setActive(false);
     setInterim("");
     recognitionRef.current?.abort();
@@ -246,7 +319,8 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
     };
 
     recognition.onend = () => {
-      if (!activeRef.current) return;
+      // Paused on purpose while TEMAN speaks (phones): resumeListening() starts it again.
+      if (!activeRef.current || pausedRef.current) return;
       // Browsers end recognition after silence; keep the conversation hands-free.
       window.setTimeout(() => {
         if (!activeRef.current) return;
@@ -262,6 +336,12 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
     activeRef.current = true;
     setActive(true);
     setStatus(speakingTextRef.current ? "speaking" : "listening");
+    // Phones: don't open the mic while TEMAN is still talking; it starts when the reply ends.
+    if (touchRef.current && speakingTextRef.current) {
+      pausedRef.current = true;
+      return;
+    }
+    pausedRef.current = false;
     recognition.start();
   }, [cancelSpeech]);
 
@@ -275,5 +355,5 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
     [stopAudio],
   );
 
-  return { supported, active, status, interim, start, stop, speak, cancelSpeech };
+  return { supported, active, status, interim, start, stop, speak, cancelSpeech, unlock };
 }

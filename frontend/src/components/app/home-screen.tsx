@@ -237,6 +237,7 @@ export function HomeScreen({ locale }: { locale: Locale }) {
       return;
     }
     voice.cancelSpeech();
+    voice.unlock();
     setDictationBoth("");
     setModeBoth("add");
     voice.start();
@@ -335,6 +336,8 @@ export function HomeScreen({ locale }: { locale: Locale }) {
     setDictationBoth("");
     voice.stop();
     voice.cancelSpeech();
+    // Still inside the tap: unlock audio now so TEMAN's voice can play on phones after the awaits.
+    voice.unlock();
     setModeBoth("call");
     setCallPathBoth("none");
     setFreeMicOn(true);
