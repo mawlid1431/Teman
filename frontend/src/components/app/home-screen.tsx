@@ -495,7 +495,7 @@ export function HomeScreen({ locale }: { locale: Locale }) {
             pressed={listening}
             disabled={!voice.supported || busy}
             onClick={toggleVoice}
-            icon={listening ? <VoiceLevel level={micLevel} /> : <Mic aria-hidden size={30} strokeWidth={2.2} />}
+            icon={listening ? <VoiceLevel levelRef={micLevel} /> : <Mic aria-hidden size={30} strokeWidth={2.2} />}
           />
           <ActionTile
             label={copy.home.call.label}
@@ -515,7 +515,7 @@ export function HomeScreen({ locale }: { locale: Locale }) {
         {listening ? (
           // Suara: the words appear here live while the user talks (like dictation).
           <div className="field flex min-h-16 items-center gap-3 rounded-frame py-2 pr-2 pl-5">
-            <VoiceLevel level={micLevel} className="shrink-0 text-teal" />
+            <VoiceLevel levelRef={micLevel} className="shrink-0 text-teal" />
             <p aria-live="polite" className={cn("min-w-0 flex-1 py-2 text-lg", !liveText && "text-slate/70")}>
               {liveText || copy.home.voice.listening}
             </p>

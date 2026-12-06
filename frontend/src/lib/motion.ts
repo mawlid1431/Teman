@@ -49,6 +49,16 @@ export const avatar = {
   ringShakePause: 0.9,
 } as const;
 
+// Voice sound bars. Drawn every animation frame without React re-renders (smooth on phones).
+export const voiceBars = {
+  /** How far each frame moves toward the target height (0..1): higher follows the voice faster. */
+  follow: 0.3,
+  /** Phones: no live mic level (it would fight speech recognition), so the bars breathe gently. */
+  waveMs: 260,
+  waveBase: 0.4,
+  waveDepth: 0.3,
+} as const;
+
 export const uiTransition: Transition = { duration: duration.ui, ease: ease.css };
 export const accordionTransition: Transition = { duration: duration.accordion, ease: ease.css };
 
