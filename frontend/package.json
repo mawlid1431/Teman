@@ -4,12 +4,12 @@
   "private": true,
   "packageManager": "bun@1.4.4",
   "scripts": {
-    "dev": "next dev --hostname 0.0.0.0 --port 3000",
+    "dev": "node scripts/dev-with-ip.js",
     "dev:local": "next dev --hostname 127.0.0.1 --port 3000",
-    "dev:show": "echo \"\\n📱 Network: http://10.100.77.180:3000\\n🖥️  Local: http://localhost:3000\\n\" && next dev --hostname 0.0.0.0 --port 3000",
+    "dev:plain": "next dev --hostname 0.0.0.0 --port 3000",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0 --port 3000",
-    "lan": "echo \"Open on network: http://10.100.77.180:3000\"",
+    "lan": "node -e \"const os=require('os');const i=Object.values(os.networkInterfaces()).flat().find(x=>x.family==='IPv4'&&!x.internal);console.log('📱 Network: http://'+(i?i.address:'localhost')+':3000')\"",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
