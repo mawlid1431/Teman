@@ -1,5 +1,5 @@
-# TEMAN NestJS API — Bun. Deploy on Railway, Render, Fly, or any Docker host.
-# Vercel is for the Next.js frontend only; this service needs a long-running Node/Bun process.
+# TEMAN NestJS API — Bun. Optional Docker path (Railway / Render / Fly).
+# Primary hackathon deploy is Vercel NestJS Fluid (see vercel.json + root README).
 FROM oven/bun:1.4.4-alpine
 
 WORKDIR /app
