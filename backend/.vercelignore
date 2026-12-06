@@ -1,0 +1,38 @@
+# Vercel ignore file - exclude from deployment
+
+# Source files (we deploy built dist/)
+src/
+
+# Development files
+*.log
+*.md
+.env.example
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose.yml
+
+# Config files not needed in production
+tsconfig.json
+tsconfig.build.json
+railway.toml
+render.yaml
+
+# Scripts
+scripts/
+
+# Test files
+*.test.ts
+*.spec.ts
+test/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Vercel temp
+.vercel-env-upload/
+env-add-out.txt
+env-add-out2.txt
