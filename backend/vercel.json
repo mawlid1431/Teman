@@ -1,41 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "version": 2,
   "framework": "nestjs",
-  "buildCommand": "bun run build",
   "installCommand": "bun install",
-  "outputDirectory": "dist",
-  "devCommand": "bun run dev",
-  "regions": [
-    "sin1"
-  ],
-  "builds": [
-    {
-      "src": "src/main.ts",
-      "use": "@vercel/node",
-      "config": {
-        "includeFiles": [
-          "dist/**",
-          "node_modules/**",
-          "prisma/**",
-          ".env"
-        ]
-      }
-    }
-  ],
-  "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "dist/main.js"
-    }
-  ],
+  "regions": ["sin1"],
   "crons": [
     {
       "path": "/v1/cron/reminders",
       "schedule": "0 1 * * *"
     }
-  ],
-  "env": {
-    "NODE_ENV": "production"
-  }
+  ]
 }
