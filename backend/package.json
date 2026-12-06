@@ -37,7 +37,7 @@
     "prisma": "7.10.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "web-push": "^4.0.0"
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@types/bun": "^1.2.0",

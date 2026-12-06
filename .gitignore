@@ -22,7 +22,7 @@ coverage/
 *.tsbuildinfo
 
 # Not part of the deployable app (kept locally only)
-brand/
+/brand/
 archive/
 voice-samples/
 docs/
