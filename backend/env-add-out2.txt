@@ -1,0 +1,7 @@
+Vercel CLI 48.6.0
+Retrieving project…
+Saving
+Added Environment Variable GROQ_API_KEY to Project teman-api [295ms]
+Common next commands:
+- `vercel env ls`
+- `vercel env pull`
