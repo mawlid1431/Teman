@@ -1,0 +1,100 @@
+// TEMAN data model (Neon Postgres). Minimal by design (RULES.md, PDPA): a random per-device id,
+// tasks and their steps. No health data, no transcripts, no audio.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Task {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  title     String
+  deadline  DateTime?
+  createdAt DateTime  @default(now()) @map("created_at")
+  steps     Step[]
+
+  @@index([userId])
+  @@map("tasks")
+}
+
+model Step {
+  id      String    @id @default(uuid())
+  taskId  String    @map("task_id")
+  order   Int
+  title   String
+  minutes Int
+  status  String    @default("todo")
+  doneAt  DateTime? @map("done_at")
+  task    Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("steps")
+}
+
+// Reminders (SYSTEM_DESIGN.md 6 Reminder, 8 escalation ladder).
+model Reminder {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  taskId      String?   @map("task_id")
+  kind        String
+  locale      String
+  note        String?
+  scheduledAt DateTime  @map("scheduled_at")
+  status      String    @default("pending")
+  sentAt      DateTime? @map("sent_at")
+  channels    String[]  @default([])
+
+  @@index([userId])
+  @@index([status, scheduledAt])
+  @@map("reminders")
+}
+
+// Telegram chat linked through the bot's /start code. No phone number is stored.
+model TelegramLink {
+  userId String @id @map("user_id")
+  chatId String @unique @map("chat_id")
+
+  @@map("telegram_links")
+}
+
+model PushSubscription {
+  id       String @id @default(uuid())
+  userId   String @map("user_id")
+  endpoint String @unique
+  p256dh   String
+  auth     String
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+// Onboarding answers (PRD F2) and last visit (F14). No diagnosis or health notes.
+model Profile {
+  userId         String    @id @map("user_id")
+  name           String?
+  language       String    @default("mixed")
+  struggles      String[]  @default([])
+  bestEnergyTime String?   @map("best_energy_time")
+  lifeArea       String?   @map("life_area")
+  tone           String    @default("gentle")
+  onboardedAt    DateTime? @map("onboarded_at")
+  lastActiveAt   DateTime? @map("last_active_at")
+
+  @@map("profiles")
+}
+
+// Daily energy check-in (PRD F11), one per Malaysia-time day.
+model CheckIn {
+  id     String @id @default(uuid())
+  userId String @map("user_id")
+  day    String
+  energy Int
+
+  @@unique([userId, day])
+  @@map("check_ins")
+}

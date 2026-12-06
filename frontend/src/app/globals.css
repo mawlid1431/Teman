@@ -1,0 +1,340 @@
+@import "tailwindcss";
+
+/*
+  Design tokens — single source. TEMAN brand colours and Lexend (docs/specs/BRAND.md); buttons, nav
+  and motion follow the Hoyga project's style.
+*/
+@theme {
+  /* Ink and neutrals */
+  --color-black: #000000; /* body text, buttons, nav links */
+  --color-surface: #f8f8f8; /* testimonial frame */
+
+  /* Card gradients (exact reference values) */
+  --gradient-heading: linear-gradient(#363144, #363144d9);
+
+  /* Accent tiles used in UI illustrations (reference hero icon colours) */
+  --color-tile-orange: #f7931e;
+
+  --font-sans: var(--font-lexend), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Type scale (reference) */
+  --text-h3: 2.5rem;
+  --text-h3--line-height: 1.2;
+  --text-h5: 1.5rem;
+  --text-h5--line-height: 1.4;
+
+  --radius-panel: 28px;
+  --radius-frame: 20px;
+  --radius-item: 16px;
+  --radius-button: 12px;
+
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
+
+  /* Social Links pill + chips (from the Social-Links-Button reference) */
+  --color-chip-end: #ff4d6d;
+
+  /* TEMAN brand palette (docs/specs/BRAND.md): the app screens use these */
+  --color-teal: #1e7f78; /* primary: Suara tile, links, active */
+  --color-teal-dark: #155e59; /* hover / pressed, teal text */
+  --color-navy: #16324f; /* headings, Panggil tile */
+  --color-navy-soft: #23466b; /* Panggil tile hover */
+  --color-coral: #ff7a59; /* accent only: the current item. Never text */
+  --color-sun: #ffc845; /* highlights */
+  --color-mint: #e6f4f1; /* soft backgrounds, time chips */
+  --color-cloud: #f7f9fb; /* page background */
+  --color-slate: #5b6b7b; /* secondary text */
+  --shadow-tile: 0 10px 24px -12px rgb(22 50 79 / 0.45);
+  --color-teal-light: #3fb3a8; /* animated ring highlight */
+  --color-danger: #c2410c; /* error text, delete buttons (always with words) */
+  /* Hoyga-style buttons: a soft top highlight and a small drop shadow */
+  --shadow-button: inset 0 1px 0 0 rgb(255 255 255 / 0.18), 0 1px 2px 0 rgb(0 0 0 / 0.35);
+  --shadow-button-soft: inset 0 1px 0 0 rgb(255 255 255 / 0.9), 0 1px 2px 0 rgb(22 50 79 / 0.08);
+  --shadow-button-hover: inset 0 1px 0 0 rgb(255 255 255 / 0.85), 0 8px 20px -6px rgb(22 50 79 / 0.18), -4px -4px 12px 0 rgb(255 255 255 / 0.5);
+  --animate-noise-pan: noise-pan 7s ease-in-out infinite;
+  @keyframes noise-pan {
+    0%,
+    100% {
+      background-position: 0 0, 0% 50%;
+    }
+    50% {
+      background-position: 0 0, 100% 50%;
+    }
+  }
+  --shadow-chip: 0 2px 8px 0 #00000012;
+
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
+    overflow-x: clip;
+  }
+
+  body {
+    @apply bg-cloud text-navy font-sans antialiased;
+    font-size: 1rem;
+    line-height: 1.5;
+    overflow-x: clip;
+    min-width: 0;
+    /* Notch / home-indicator safe areas on phones. */
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  /* Headings after Hoyga: tight, balanced lines */
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.04em;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-teal);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+    .splash {
+      display: none !important;
+    }
+  }
+}
+
+/* Reference headings: solid ink fading down, clipped to the text */
+@utility text-gradient {
+  background-image: var(--gradient-heading);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: var(--color-black);
+}
+
+/* Section backgrounds */
+/* App screens: calm brand cloud with a soft mint wash at the top (no photo, nothing busy). */
+@utility bg-hero {
+  background-color: var(--color-cloud);
+  background-image: radial-gradient(120% 60% at 50% 0%, var(--color-mint) 0%, transparent 70%);
+  background-repeat: no-repeat;
+}
+
+/* Splash loader already played this session (set by an inline script in the locale layout) */
+[data-splash="seen"] .splash {
+  display: none;
+}
+
+/* ── Buttons and nav, after the Hoyga project (rebuilt in TEMAN colours) ─────────────────────── */
+
+/* Every button: solid, calm, presses in a little. Colour comes from one btn-* tone below. */
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-button);
+  font-weight: 600;
+  user-select: none;
+  transition: background-color 0.2s, box-shadow 0.35s, color 0.2s, transform 0.1s;
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-teal);
+    outline-offset: 4px;
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+/* Main action: teal, with the "dot that stretches into a dash" on hover. */
+@utility btn-primary {
+  background-color: var(--color-teal);
+  color: white;
+  box-shadow: var(--shadow-button);
+  &:hover:not(:disabled) {
+    background-color: var(--color-teal-dark);
+  }
+}
+
+/* Everything else: white with a hairline; on hover it lifts into a soft glow. */
+@utility btn-soft {
+  background-color: white;
+  color: var(--color-navy);
+  box-shadow: var(--shadow-button-soft);
+  border: 1px solid rgb(22 50 79 / 0.1);
+  &:hover:not(:disabled) {
+    box-shadow: var(--shadow-button-hover);
+    color: var(--color-teal-dark);
+  }
+}
+
+@utility btn-danger {
+  background-color: white;
+  color: var(--color-danger);
+  border: 1px solid rgb(194 65 12 / 0.3);
+  &:hover:not(:disabled) {
+    background-color: rgb(194 65 12 / 0.06);
+  }
+}
+
+@utility btn-selected {
+  background-color: var(--color-mint);
+  color: var(--color-teal-dark);
+  border: 1px solid rgb(30 127 120 / 0.4);
+}
+
+/* Icon-only button and nav item: no box until hover, then the same soft glow. */
+@utility btn-ghost {
+  color: var(--color-navy);
+  &:hover:not(:disabled) {
+    background-color: rgb(255 255 255 / 0.7);
+    box-shadow: var(--shadow-button-hover);
+    color: var(--color-teal-dark);
+  }
+  &[aria-current="page"] {
+    background-color: var(--color-mint);
+    color: var(--color-teal-dark);
+  }
+}
+
+@utility action-dot {
+  width: 0.25rem;
+  height: 0.25rem;
+  border-radius: 9999px;
+  background-color: currentColor;
+  transition: width 0.2s;
+}
+
+/* Nav label that rolls up on hover while a copy rolls in from below (Hoyga nav-link). */
+@utility nav-roll {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  & > span {
+    display: block;
+    transition: transform 0.3s;
+  }
+  &::after {
+    content: attr(data-label);
+    position: absolute;
+    inset: 100% 0 auto;
+    transition: transform 0.3s;
+  }
+}
+
+/* Animated brand ring (Hoyga noise-ring): soft grain over a slowly moving teal-to-coral sweep. */
+@utility noise-ring {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    z-index: -1;
+    border-radius: calc(var(--radius-panel) + 4px);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+      linear-gradient(110deg, var(--color-teal-light), var(--color-teal), var(--color-coral), var(--color-teal-light));
+    background-size: 180px 180px, 200% 200%;
+    background-blend-mode: soft-light, normal;
+    animation: var(--animate-noise-pan);
+  }
+}
+
+/* The hover pieces live on the parent so the whole button triggers them. */
+.group:hover .action-dot,
+.group:focus-visible .action-dot {
+  width: 0.75rem;
+}
+.group:hover .nav-roll > span,
+.group:focus-visible .nav-roll > span {
+  transform: translateY(-100%);
+}
+.group:hover .nav-roll::after,
+.group:focus-visible .nav-roll::after {
+  transform: translateY(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noise-ring::before {
+    animation: none;
+  }
+  .nav-roll > span,
+  .nav-roll::after {
+    transition: none;
+  }
+}
+
+/* Cards and inputs that match the buttons: plain white, a hairline, a soft shadow. */
+@utility card {
+  background-color: white;
+  border: 1px solid rgb(22 50 79 / 0.06);
+  box-shadow: var(--shadow-panel);
+}
+
+@utility field {
+  background-color: white;
+  border: 1px solid rgb(22 50 79 / 0.12);
+  box-shadow: var(--shadow-button-soft);
+  transition: border-color 0.2s, box-shadow 0.35s;
+  &:focus-within {
+    border-color: var(--color-teal);
+    box-shadow: 0 0 0 4px rgb(30 127 120 / 0.15);
+  }
+}
+
+/* Liquid-glass footer: a silver rim, a frosted panel, and a soft colour wash behind it
+   so the blur has something to catch. Colours stay on the TEMAN tokens. */
+@utility glass-wash {
+  background-image:
+    radial-gradient(42% 90% at 12% 40%, rgb(63 179 168 / 0.45), transparent 70%),
+    radial-gradient(46% 100% at 88% 70%, rgb(255 122 89 / 0.32), transparent 72%),
+    radial-gradient(55% 80% at 50% 110%, rgb(255 200 69 / 0.38), transparent 70%);
+}
+
+@utility glass-frame {
+  padding: 3px;
+  border-radius: 32px;
+  background: linear-gradient(180deg, #ffffff 0%, #c9c9c9 9%, #a1a1a1 32%, #757575 73%, #ffffff 100%);
+  box-shadow:
+    0.29px 4.36px 2.18px 0 rgb(0 0 0 / 0.01),
+    0.48px 7.24px 3.63px 0 rgb(0 0 0 / 0.01),
+    0.78px 11.7px 5.86px 0 rgb(0 0 0 / 0.02),
+    1.28px 19.15px 9.6px 0 rgb(0 0 0 / 0.03),
+    2.2px 32.97px 16.52px 0 rgb(0 0 0 / 0.03),
+    4px 60px 30px 0 rgb(0 0 0 / 0.06);
+  @media (width >= 48rem) {
+    border-radius: 40px;
+  }
+}
+
+@utility glass-panel {
+  border-radius: 29px;
+  background: linear-gradient(150deg, rgb(255 255 255 / 0.86) 0%, rgb(247 249 251 / 0.72) 48%, rgb(230 244 241 / 0.7) 100%);
+  box-shadow: inset 0 1px 1.5px rgb(0 0 0 / 0.07), inset 0 -1px 1.5px rgb(0 0 0 / 0.07);
+  backdrop-filter: blur(18px) saturate(1.45);
+  @media (width >= 48rem) {
+    border-radius: 37px;
+  }
+}
+
+@utility glass-pill {
+  border-radius: 999px;
+  background-color: rgb(255 255 255 / 0.55);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.85), inset 0 -1px 1.5px rgb(0 0 0 / 0.06);
+  backdrop-filter: blur(12px);
+}

@@ -1,0 +1,16 @@
+# Extra folders that should not upload with either Vercel project.
+# Set Root Directory to `frontend` or `backend` per project.
+.claude
+.aclaude
+brand
+archive
+voice-samples
+docs
+ref
+AGENTS.md
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/.next
+**/dist
