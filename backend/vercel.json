@@ -4,11 +4,6 @@
   "fluid": true,
   "installCommand": "bun install",
   "regions": ["sin1"],
-  "functions": {
-    "src/main.ts": {
-      "maxDuration": 60
-    }
-  },
   "crons": [
     {
       "path": "/v1/cron/reminders",
