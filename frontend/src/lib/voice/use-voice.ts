@@ -25,8 +25,17 @@ const replyRecognitionLang: Record<ReplyLanguage, string> = {
   mixed: "ms-MY",
 };
 const RESTART_DELAY_MS = 250;
-/** A silent, zero-length clip. Playing it inside a tap unlocks audio on phones for later replies. */
-const SILENT_CLIP = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+/**
+ * A tenth of a second of silence (public/audio). Playing it inside a tap unlocks audio on phones
+ * for later replies; iPhones ignore an empty clip, so it must have real (silent) samples.
+ */
+const SILENT_CLIP = "/audio/silence.wav";
+/** Phones: longest wait for recognition to end before TEMAN speaks anyway. */
+const MIC_RELEASE_TIMEOUT_MS = 900;
+/** Phones: extra moment after recognition ends so the audio system switches back to playback. */
+const MIC_RELEASE_SETTLE_MS = 300;
+/** TEMAN's clip stuck (paused by the phone, not playing) for this many checks: give up and listen again. */
+const AUDIO_STUCK_CHECKS = 4;
 
 function subscribeNoop(): () => void {
   return () => undefined;
@@ -86,6 +95,9 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
   // restarts). Listening pauses while TEMAN speaks and resumes after (pausedRef).
   const touchRef = useRef(false);
   const pausedRef = useRef(false);
+  // Resolves when the paused recognition has ended (the phone released the mic).
+  const releasedRef = useRef<Promise<void>>(Promise.resolve());
+  const releaseResolveRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     touchRef.current = isTouchDevice();
@@ -116,11 +128,27 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
     audioUrlRef.current = null;
   }, []);
 
-  /** Phones: stop listening while TEMAN speaks. */
-  const pauseListening = useCallback(() => {
-    if (!touchRef.current || !activeRef.current || pausedRef.current) return;
+  /**
+   * Phones: stop listening while TEMAN speaks. Resolves once the phone has really let go of the
+   * mic: audio started while recognition still holds it is paused by the phone and never heard.
+   */
+  const pauseListening = useCallback((): Promise<void> => {
+    if (!touchRef.current || !activeRef.current || pausedRef.current) return releasedRef.current;
     pausedRef.current = true;
+    releasedRef.current = new Promise<void>((resolve) => {
+      let done = false;
+      const release = () => {
+        if (done) return;
+        done = true;
+        releaseResolveRef.current = null;
+        window.setTimeout(resolve, MIC_RELEASE_SETTLE_MS);
+      };
+      releaseResolveRef.current = release;
+      // Not running right now (between restarts): no onend will come, so don't wait for it forever.
+      window.setTimeout(release, MIC_RELEASE_TIMEOUT_MS);
+    });
     recognitionRef.current?.abort();
+    return releasedRef.current;
   }, []);
 
   /** Phones: listen again once TEMAN has finished speaking. */
@@ -196,15 +224,18 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
       utteranceRef.current = utterance;
       speakingTextRef.current = text;
       setStatus("speaking");
-      pauseListening();
-      window.speechSynthesis.speak(utterance);
       clearWatchdog();
-      let quietChecks = 0;
-      watchdogRef.current = window.setInterval(() => {
-        const busy = window.speechSynthesis.speaking || window.speechSynthesis.pending;
-        quietChecks = busy ? 0 : quietChecks + 1;
-        if (quietChecks >= SPEECH_QUIET_CHECKS) finish();
-      }, SPEECH_POLL_MS);
+      // Phones: speak only once the mic is released, or the phone mutes the voice.
+      void pauseListening().then(() => {
+        if (utteranceRef.current !== utterance) return;
+        window.speechSynthesis.speak(utterance);
+        let quietChecks = 0;
+        watchdogRef.current = window.setInterval(() => {
+          const busy = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+          quietChecks = busy ? 0 : quietChecks + 1;
+          if (quietChecks >= SPEECH_QUIET_CHECKS) finish();
+        }, SPEECH_POLL_MS);
+      });
     },
     [clearWatchdog, locale, pauseListening, resumeListening],
   );
@@ -225,11 +256,13 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
       }
       speakingTextRef.current = plain;
       setStatus("speaking");
-      pauseListening();
+      // Phones: the clip downloads while the mic is being released; play only after both.
+      const micReleased = pauseListening();
       const request = new AbortController();
       speechRequestRef.current = request;
       const release = (audio: HTMLAudioElement): boolean => {
         if (audioRef.current !== audio) return false;
+        clearWatchdog();
         audio.onended = null;
         audio.onerror = null;
         audioRef.current = null;
@@ -243,8 +276,8 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
         setStatus(activeRef.current ? "listening" : "idle");
         resumeListening();
       };
-      fetcher(text, request.signal)
-        .then((blob) => {
+      Promise.all([fetcher(text, request.signal), micReleased])
+        .then(([blob]) => {
           if (request.signal.aborted) return;
           speechRequestRef.current = null;
           const audio = playerRef.current ?? new Audio();
@@ -255,6 +288,23 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
           audioRef.current = audio;
           audio.onended = () => finish(audio);
           audio.onerror = () => finish(audio);
+          // A phone can pause the clip on its own (audio focus). Nudge it once; if it stays stuck,
+          // stop waiting so the conversation never hangs on "Speaking…" with the mic off.
+          let stuckChecks = 0;
+          watchdogRef.current = window.setInterval(() => {
+            if (audioRef.current !== audio) return;
+            if (audio.ended) {
+              finish(audio);
+              return;
+            }
+            if (!audio.paused) {
+              stuckChecks = 0;
+              return;
+            }
+            stuckChecks += 1;
+            if (stuckChecks === 1) void audio.play().catch(() => undefined);
+            if (stuckChecks >= AUDIO_STUCK_CHECKS) finish(audio);
+          }, SPEECH_POLL_MS);
           // Blocked (a phone without an unlocking tap): say it with the browser voice, not silence.
           return audio.play().catch(() => {
             if (release(audio)) speakWithBrowser(plain, language);
@@ -319,11 +369,16 @@ export function useVoice({ locale, listenLanguage, onUtterance, fetchSpeech }: U
     };
 
     recognition.onend = () => {
-      // Paused on purpose while TEMAN speaks (phones): resumeListening() starts it again.
-      if (!activeRef.current || pausedRef.current) return;
+      // Paused on purpose while TEMAN speaks (phones): the mic is free now, so TEMAN may talk.
+      // resumeListening() starts listening again afterwards.
+      if (pausedRef.current) {
+        releaseResolveRef.current?.();
+        return;
+      }
+      if (!activeRef.current) return;
       // Browsers end recognition after silence; keep the conversation hands-free.
       window.setTimeout(() => {
-        if (!activeRef.current) return;
+        if (!activeRef.current || pausedRef.current) return;
         try {
           recognition.start();
         } catch {
