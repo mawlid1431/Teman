@@ -32,6 +32,15 @@ bun run dev            # http://localhost:4000/v1
 
 Health: [http://localhost:4000/v1/health](http://localhost:4000/v1/health)
 
+Is it running? The terminal prints `✔ TEMAN API RUNNING` (or `DEGRADED` / `✖ TEMAN API CRASHED` with the reason).
+Open the root URL for a status page, or check from a terminal:
+
+```bash
+bun run check                                       # local, exit 0 running / 1 degraded / 2 down
+bun run check https://teman-api.vercel.app          # deployed API
+bun run check https://teman-api.vercel.app --watch  # re-check every 30 s
+```
+
 ### Frontend
 
 ```bash

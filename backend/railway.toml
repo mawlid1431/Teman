@@ -4,7 +4,7 @@ builder = "DOCKERFILE"
 dockerfilePath = "Dockerfile"
 
 [deploy]
-healthcheckPath = "/v1/health"
+healthcheckPath = "/v1/health/live"
 healthcheckTimeout = 30
 restartPolicyType = "ON_FAILURE"
 startCommand = "bun src/main.ts"

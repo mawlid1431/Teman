@@ -16,6 +16,7 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "fish:agent": "bun scripts/fish-agent-setup.ts",
+    "check": "bun scripts/check-backend.ts",
     "db:migrate": "prisma migrate dev --name init",
     "push:keys": "bun -e \"const k=require('web-push').generateVAPIDKeys();console.log('VAPID_PUBLIC_KEY='+k.publicKey);console.log('VAPID_PRIVATE_KEY='+k.privateKey)\""
   },
